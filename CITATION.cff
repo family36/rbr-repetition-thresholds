@@ -1,0 +1,24 @@
+cff-version: "1.2.0"
+message: "Please cite the preprint using the preferred citation below."
+title: "Sharp repetition thresholds for round-by-round soundness"
+authors:
+  - family-names: Yamamoto
+    given-names: Keita
+repository-code: "https://github.com/family36/rbr-repetition-thresholds"
+date-released: "2026-12-14"
+keywords:
+  - public-coin proofs
+  - parallel repetition
+  - round-by-round soundness
+  - Lean
+preferred-citation:
+  type: article
+  status: preprint
+  title: "Sharp repetition thresholds for round-by-round soundness"
+  authors:
+    - family-names: Yamamoto
+      given-names: Keita
+  year: 2026
+  month: 12
+  url: "https://github.com/family36/rbr-repetition-thresholds/blob/main/paper/main.pdf"
+  notes: "Preprint, not peer reviewed."

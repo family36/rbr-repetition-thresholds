@@ -1,0 +1,337 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=28mm,top=27mm,bottom=28mm,headheight=15pt,headsep=10pt]{geometry}
+\usepackage{amsmath,amsthm}
+\usepackage{newpxtext,newpxmath}
+\usepackage{microtype,booktabs,enumitem,fancyhdr,xcolor}
+\definecolor{linkblue}{HTML}{174761}
+\usepackage[colorlinks=true,allcolors=linkblue,bookmarksnumbered=true,
+  pdftitle={Sharp repetition thresholds for round-by-round soundness},
+  pdfauthor={Keita Yamamoto},pdfsubject={Preprint, 14 December 2026}]{hyperref}
+\usepackage{bookmark}
+\ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\fi
+\ifdefined\pdftrailerid\pdftrailerid{}\fi
+\ifdefined\pdfsuppressptexinfo\pdfsuppressptexinfo=15\fi
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Sharp repetition thresholds for round-by-round soundness}
+\fancyhead[R]{\small K. Yamamoto}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\raggedbottom
+\clubpenalty=9000
+\widowpenalty=9000
+\displaywidowpenalty=9000
+\setlist[enumerate]{nosep,leftmargin=1.8em,label=(\roman*)}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+
+\DeclareMathOperator{\Bin}{Bin}
+
+\newcommand{\NN}{\mathbb N}
+
+\newcommand{\B}{B_{n,r}(p)}
+\newcommand{\prodP}{\Pi^{\wedge n}}
+\newcommand{\Prb}[1]{\Pr\!\left[#1\right]}
+\newcommand{\bit}{\log_2}
+\newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
+\newcommand{\src}[2]{\href{#1}{\emph{#2}}}
+\title{\bfseries Sharp repetition thresholds for\\ round-by-round soundness}
+\author{Keita Yamamoto}
+\date{\small Preprint \quad$\cdot$\quad 14 December 2026 \quad$\cdot$\quad Not peer reviewed}
+\begin{document}
+\maketitle
+\begin{abstract}
+We determine the least number of independent parallel copies that guarantee a prescribed round-by-round (RBR) soundness error when acceptance requires every copy to accept. The answer is an iteration of binomial quantiles. For an $r$-round protocol of RBR error at most $p$ and an integer $k\ge2$, $kr$ copies guarantee error at most $p^k$ for every such protocol if and only if
+$\Pr[\Bin(kr,p)\ge k+1]\le p^k$.
+In two rounds with $p=2^{-k}$ and $k\ge3$, exactly $2k+1$ copies are needed in the worst case. This gives a counterexample to the exact, finite-parameter reading of a conjecture of Bitan et al. The matching lower bound permits arbitrary predicates on the joint transcript. We formalize the finite-alphabet criterion, the $kr$ test and the finite two-round bounds in Lean.
+\end{abstract}
+
+\section{The question}\label{sec:question}
+One can certify soundness of a public-coin proof by labeling some histories \emph{doomed}. On a false input the empty history is doomed, a doomed final history rejects, and from a doomed history no prover message gives more than probability $p$ of leaving the set in one round. When several copies run in parallel, how small can we make this last probability?
+
+Bitan et al.~\cite[Definition~3 and Remark~3]{Bitan} conjecture an error bound of $p^k$ after $kr$ parallel repetitions of an $r$-round protocol. We study this as an exact bound, with fresh independent challenges and acceptance by conjunction. A small example illustrates the issue. On a false input, ignore the prover and draw one uniform three-bit string in each of two rounds. Accept if either string is zero. A copy is doomed until the first zero, so $p=1/8$ works. The ordinary acceptance probability is $15/64$.
+
+Set $k=3$ and run six copies. After the first round, any history with at least four zeros has conditional acceptance probability at least $(1/8)^2$: at most two copies still need a zero. Such a history cannot be doomed at budget $1/512$, since every accepting continuation must leave the doomed set. But the probability of these histories is
+\[
+  \Prb{\Bin(6,1/8)\ge4}
+  =\frac{15\cdot7^2+6\cdot7+1}{8^6}
+  =\frac{778}{262144}>\frac1{512}.
+\]
+Thus no choice of labels can meet the budget at the root. With seven copies it can be met exactly. We give the general calculation below. The question concerns an interactive soundness parameter only; the example says nothing about a particular sum-check protocol or the security of a noninteractive transform.
+
+The distinction between a uniform guarantee and a protocol-specific value is substantial. For the same optimal single-copy error $p$, the repeated optimum can be as small as $p^n$ or as large as the value in Theorem~\ref{thm:main}. Section~\ref{sec:individual} identifies ordinary soundness conditions forcing each extreme.
+
+\newpage
+\section{The exact repetition count}\label{sec:quantiles}
+Fix a false input and a finite public-coin verification tree $\Pi$. In each of $r\ge1$ rounds the prover sends a message and then the verifier sends a fresh public challenge. Histories end at round boundaries. The verdict is deterministic given the transcript. We normalize a possible final prover response by calling a leaf rejecting exactly when \emph{every} legal response is rejected, as in \cite[Definition~B.1]{ARR}. An earlier rejection can be padded by ignoring further messages. A singleton message space is allowed.
+
+\begin{definition}[Round-by-round error]\label{def:rbr}
+A set $D$ of histories certifies error $p$ if it contains the root, contains only rejecting histories at the last level, and for every nonterminal $\tau\in D$ and every legal message $\alpha$,
+\begin{equation}\label{eq:step}
+  \Pr_{\beta}\bigl[(\tau,\alpha,\beta)\notin D\bigr]\le p,
+\end{equation}
+where $\beta$ has the prescribed fresh challenge law. Write $\rho(\Pi)$ for the least such $p$.
+\end{definition}
+
+The minimum exists since the tree is finite. We impose neither efficient recognition of $D$ nor a ban on re-entry. We apply \cite[Definition~3, p.~8]{Bitan} to the normalized tree ending in a challenge; for a whole language apply the condition at every false input and use the empty set on true inputs.
+
+In $\prodP$ the prover may use the entire joint history to choose any vector of legal messages. Conditional on that history and vector, the new challenges have the product of the local laws. Each copy updates from its own projected transcript, message and challenge. The verifier accepts if and only if every copy accepts. For $0<p<1$ let
+\begin{equation}\label{eq:B}
+  \B=\sup_{\Pi:\,\rho(\Pi)\le p}\rho(\prodP),
+\end{equation}
+where the supremum ranges over $r$-round trees. There is no additional cap on ordinary soundness in~\eqref{eq:B}. We allow arbitrary finite uniform challenge alphabets, of unbounded size across trees. The examples also admit perfect completeness by accepting all true inputs.
+
+For $s,h\ge0$ put $L_p(s,h)=\Prb{\Bin(s,1-p)<h}$. Given a target $0<b<1$, define
+\begin{equation}\label{eq:quantile}
+  a_0=1,\qquad
+  a_t=\min\{s\in\NN:s\ge a_{t-1},\ L_p(s,a_{t-1})\le b\},
+  \qquad 1\le t\le r.
+\end{equation}
+Here $t$ counts rounds \emph{remaining}. The tail is nonincreasing in $s$ and nondecreasing in $h$ by counting successes in prefixes of one sequence of independent trials. For fixed $h$ it tends to zero as $s\to\infty$, so the minima exist.
+
+\begin{theorem}[Sharp threshold]\label{thm:main}
+For $n,r\ge1$ the uniform guarantee $\B\le b$ holds if and only if $n\ge a_r$. Equivalently,
+\begin{equation}\label{eq:minimax}
+  \B =
+  \min_{\substack{1=u_0\le u_1\le\cdots\le u_r=n\\ u_t\text{ integers}}}
+       \ \max_{1\le t\le r} L_p(u_t,u_{t-1}).
+\end{equation}
+If a single challenge can mark an event of probability $p$, one verifier attains the supremum simultaneously for all $n$.
+\end{theorem}
+
+\paragraph{Computing the cutoffs.}
+For $p=m/q$, let $T(s,h)=q^s L_p(s,h)$. A split on the first symbol gives
+\begin{equation}\label{eq:word}
+ T(s+1,h)=m\,T(s,h)+(q-m)\,T(s,h-1)\qquad(h\ge1),
+\end{equation}
+with $T(s,0)=0$ and $T(0,h)=1$ for $h>0$. For $b=u/d$ the test is $d\,T(s,h)\le u\,q^s$. Maintain one row at a time, advancing $s$ only when the test fails. Since the cutoffs never decrease, deciding whether $n$ copies suffice takes $O(n^2+r)$ integer operations and $O(n)$ stored integers. This counts arithmetic operations, not bit operations.
+
+\newpage
+\subsection*{Proof of Theorem~\ref{thm:main}}
+\noindent\emph{Sufficiency.}
+Choose a base certificate $D$. With $t$ rounds left label a joint history doomed when at least $a_t$ of its projections lie in $D$. At the root this holds for $n\ge a_r$; at the last level $a_0=1$ forces rejection of the conjunction.
+
+Fix such a history and the next message vector. If $s$ projections currently lie in $D$, their indicators of remaining there are independent and each has mean at least $1-p$. Using one independent uniform random variable per indicator to couple it with a Bernoulli variable of mean $1-p$ shows that their sum dominates $\Bin(s,1-p)$. Re-entry of other projections only increases the new count $s'$. Consequently
+\[
+ \Prb{s'<a_{t-1}}\le L_p(s,a_{t-1})
+ \le L_p(a_t,a_{t-1})\le b .
+\]
+Independence was needed only after fixing the full past and the messages, not for the prover's choices.
+
+\medskip\noindent\emph{Necessity.}
+First suppose the probability $p$ is realizable. In each round of a tree $M_p$ the verifier samples a fresh public symbol, marked with probability $p$, and ignores the prover. On a false input it accepts exactly when at least one mark has occurred. The ordinary error is $1-(1-p)^r$, and the unmarked histories certify RBR error $p$. In fact $\rho(M_p)=p$: at a smaller budget every history that already has a mark is excluded from a doomed set by backward induction, so even the first round at the root exceeds the budget.
+
+Let $E$ be \emph{any} joint certificate of error $b$ for $M_p^{\wedge n}$. We claim that every history in $E$ with $t$ rounds left has at least $a_t$ still unmarked copies. At $t=0$ an all-marked history accepts. For the induction step, if $s<a_t$ copies are unmarked, the next unmarked count has law $\Bin(s,1-p)$. Thus
+\[
+ \Prb{s'<a_{t-1}}=L_p(s,a_{t-1})>b:
+\]
+the probability is one for $s<a_{t-1}$ and the strict inequality otherwise follows from minimality in~\eqref{eq:quantile}. All these successors lie outside $E$ by induction. The present history therefore cannot belong to $E$. Applying the claim at the root gives $n\ge a_r$. In particular, no symmetry of $E$ or dependence on the count alone has been assumed.
+
+\medskip\noindent\emph{Value and alphabets.}
+If the right side of~\eqref{eq:minimax} is at most $b$, the minimizing sequence gives $a_t\le u_t$ by induction and monotonicity in the second argument of $L_p$. Conversely, when $a_r\le n$, take $u_t=a_t$ for $t<r$ and $u_r=n$. This proves the two formulas for realizable $p$. For arbitrary $p$, the right side of~\eqref{eq:minimax} is continuous in $p$ as a finite minimum of finite maxima of polynomials. Use realizable dyadic probabilities increasing to $p$ in the lower bound. The upper bound was valid for every real $p$.\hfill\qedsymbol
+
+For a fixed common uniform alphabet of size $q$, the exact effective base bound is $\lfloor pq\rfloor/q$, since each one-step probability is a multiple of $1/q$. If this is zero the joint error is zero. If an additional ordinary soundness cap is imposed, the upper bound still holds; the matching lower bound applies when the cap is at least $1-(1-p)^r$, using approximation from below if necessary.
+
+\paragraph{Where independence enters.}
+The local marginals by themselves do not suffice. For example, use one public symbol for every copy of $M_p$ in a given round. The repeated verifier then has exactly the same decision tree as one copy, so its RBR error is $p$ for all $n$. In contrast, dependence among earlier transcripts in the product experiment is harmless: the proof conditions on those transcripts before it uses independence.
+
+\newpage
+\section{When do \texorpdfstring{$kr$}{kr} copies suffice?}\label{sec:power}
+\begin{theorem}[One tail test]\label{thm:power}
+Let $k\ge2$ be an integer and put $b=p^k$. Then $a_r\ge kr$, with equality if and only if
+\begin{equation}\label{eq:power}
+  \Prb{\Bin(kr,p)\ge k+1}\le p^k .
+\end{equation}
+When this holds, $B_{kr,r}(p)=p^k$.
+\end{theorem}
+\begin{proof}
+In a sequence from~\eqref{eq:minimax} let $d_t=u_t-u_{t-1}+1$. Its loss at step $t$ is
+\[
+  L_p(u_t,u_{t-1})=\Prb{\Bin(u_t,p)\ge d_t}\ge p^{d_t}.
+\]
+Requiring the first $d_t$ trials to be marked proves the bound. It is strict if $u_{t-1}>1$, since then $u_t>d_t$ and there are other ways to have $d_t$ marks.
+
+If every loss is at most $p^k$, then $u_1=d_1\ge k$. For $t\ge2$ we now have $u_{t-1}>1$, so $d_t\ge k+1$. Each increment after $u_1$ is therefore at least $k$. It follows that $n\ge kr$, and if $n=kr$ the only possible sequence has $u_t=kt$ for $t\ge1$. Its last chronological round costs $p^k$; the other costs are $\Pr[\Bin(kt,p)\ge k+1]$ for $2\le t\le r$. The largest of these occurs at $t=r$. For $r=1$ there are no other costs and the left side of~\eqref{eq:power} is zero.
+\end{proof}
+
+The restriction $k\ge2$ matters. For $k=1$ we may always follow a single projection to certify error $p$. A budget strictly below $p$ requires $d_t\ge2$ at every step, hence $n\ge r+1$. In particular $B_{r,r}(p)=p$.
+
+\paragraph{A sufficient condition and a sharp cutoff.}
+For $r,k\ge2$ put $N=kr$, $D=N-k$ and $C=\binom{N}{k+1}$. A union bound over $(k+1)$-subsets proves that $Cp\le1$ suffices. Thus for fixed $k$, polynomially bounded $r$ and negligible $p$ as functions of a security parameter, the exact bound holds eventually.
+
+In fact~\eqref{eq:power} holds on one interval $0<p\le p_*$, where
+\begin{equation}\label{eq:band}
+  \frac1C\le p_*\le \frac1{C-D+1}.
+\end{equation}
+To see this, set $x=p/(1-p)$ and divide~\eqref{eq:power} by $p^k(1-p)^D$. After cancelling the highest powers one obtains
+\[
+  \sum_{j=1}^{D-1}\left[\binom{N}{k+j}-\binom{D}{j}\right]x^j\le1 .
+\]
+Each coefficient is positive: the second term counts just the subsets in the first that contain a specified $k$-set. The polynomial increases strictly from zero to infinity. Its linear term gives $(C-D)x\le1$, which yields the upper bound in~\eqref{eq:band}. If $N\ge6$, then $3\le k+1\le N-2$ and $C\ge\binom N2$. This gives $C-D+1\ge C/2$, also true for $N=4$. For $p=2^{-\lambda}$, the least integer $\lambda$ that works is either $\ceil{\bit C}$ or one less. A single evaluation of~\eqref{eq:power} at the smaller integer decides which.
+
+\paragraph{Example.}
+At $r=2$ and $k=3$ one has $C=15$ and $D=3$. Thus $1/15\le p_*\le1/13$. A one-copy bound of $1/16$ suffices for six copies to reach $(1/16)^3$, whereas $1/8$ does not suffice to reach $(1/8)^3$. Here $\lambda$ measures the one-copy error, not the length of a challenge or hash output.
+
+\newpage
+\section{Two rounds and the cost of one more copy}\label{sec:two}
+\begin{proposition}\label{prop:two}
+Let $r=2$, $k\ge3$ and $p=2^{-k}$. Write $T=\Prb{\Bin(2k,p)\ge k+1}$. Then
+\begin{equation}\label{eq:two}
+ B_{2k,2}(p)=T>p^k=B_{2k+1,2}(p),
+ \qquad  \frac{T}{p^k}\sim\frac{2^k}{\sqrt{\pi k}}.
+\end{equation}
+In particular $a_2=2k+1$ at budget $p^k$.
+\end{proposition}
+\begin{proof}
+Counting outcomes with exactly $k+1$ marks and then using a union bound gives
+\[
+ c_k(1-p)^{k-1}\le T/p^k\le c_k,
+ \qquad c_k=2^{-k}\binom{2k}{k+1}.
+\]
+Now $c_3=15/8$ and $c_{k+1}/c_k=(k+1)(2k+1)/(k(k+2))>1$.
+Also $(1-p)^{k-1}\ge1-(k-1)2^{-k}\ge3/4$. Hence $T/p^k\ge45/32>1$. Since $\binom{2k}{k+1}<4^k$, we have $T<p^{k-1}$. The asymptotic follows from Stirling's formula and $(1-p)^{k-1}\to1$.
+
+For two rounds~\eqref{eq:minimax} reduces to minimizing $\max\{p^h,L_p(n,h)\}$ over $1\le h\le n$. With $n=2k$, the choice $h=k$ costs $T$. A smaller $h$ costs at least $p^{k-1}>T$ and any larger $h$ has first-round loss at least $T$.
+
+With $n=2k+1$ the same $h=k$ gives
+\[
+ L_p(2k+1,k)=\Prb{\Bin(2k+1,p)\ge k+2}
+ \le\binom{2k+1}{k+2}p^{k+2}<p^k.
+\]
+Indeed each of the two equal central coefficients in row $2k+1$ is less than $4^k$. For $h\le k$ the last round costs at least $p^k$. For $h\ge k+1$ the first costs at least $\Pr[\Bin(2k+1,p)\ge k+1]\ge T$.
+\end{proof}
+
+For $k=3$, the first-round loss when the middle cutoff is three and the optimum over \emph{all} certificates are as follows:
+\begin{center}
+\begin{tabular}{@{}ccc@{}}
+\toprule
+Copies $n$ & $L_{1/8}(n,3)$ & $B_{n,2}(1/8)$\\
+\midrule
+6 & $778/262144$ & $778/262144$\\
+7 & $1079/2097152$ & $4096/2097152=1/512$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The lower bound continues to hold if the rule accepts every transcript accepted by conjunction: making more leaves accept can only remove possible doomed sets. The upper bound uses conjunction. The marked example has ordinary error $2p-p^2\le15/64<1/3$ and perfect completeness. Taking a uniform $k$-bit string and marking zero gives a family with negligible $p$ as $k$ grows. Both errors in~\eqref{eq:two} are negligible; the separation concerns their ratio.
+
+\section{The overhead for a fixed number of rounds}\label{sec:fixed}
+For fixed $r$ the extra cost has a closed asymptotic form. Write $H_2(x)=-x\bit x-(1-x)\bit(1-x)$.
+\begin{corollary}\label{cor:extra}
+Fix $r\ge1$ and $\alpha>0$. If $p_k=2^{-\alpha k+O(1)}$ and $b_k=p_k^k$, then for all sufficiently large integers $k$ the least uniform copy count is
+\begin{equation}\label{eq:extra}
+ a_r=kr+\sum_{t=2}^r
+ \left(\ceil{\frac{tH_2(1/t)}{\alpha}}-1\right).
+\end{equation}
+\end{corollary}
+\begin{proof}
+We have $a_1=k$. Suppose $a_{t-1}=k(t-1)+C_0$ for a fixed integer $C_0$, with $2\le t\le r$. As in Theorem~\ref{thm:power}, an increment less than $k$ fails. For a fixed integer $d\ge0$, test $s=a_{t-1}+k+d$. A shortfall requires at least $h=k+d+1$ marks. The exact-$h$ term and a union bound bracket $L_{p_k}(s,a_{t-1})$ between
+$\binom{s}{h}p_k^h(1-p_k)^{s-h}$ and $\binom{s}{h}p_k^h$. The two bounds have ratio tending to one. Stirling's formula with the fixed shifts in $s=tk+C_0+d$ and $h$ gives
+\[
+ \frac{L_{p_k}(s,a_{t-1})}{b_k}
+ =\Theta\!\left(k^{-1/2}\,2^{k(tH_2(1/t)-\alpha(d+1))}\right).
+\]
+The ratio diverges for a positive exponent coefficient and tends to zero even at equality. Thus the least admissible $d$ is the summand in~\eqref{eq:extra}; it suffices to test that fixed candidate and its predecessor, by monotonicity. The induction uses only finitely many steps for fixed $r$.
+\end{proof}
+
+For example, at $\alpha=1$ the first five eventual excesses $a_t-kt$ are $0,1,3,6,9$. The finite values below use~\eqref{eq:word} with $p=2^{-k}$, not the asymptotic formula. Even at $k=16$ the fifth value has not yet reached its limit.
+\begin{center}
+\begin{tabular}{@{}r*{5}{r}@{}}
+\toprule
+ & \multicolumn{5}{c}{Excess copies $a_t-kt$}\\
+\cmidrule(l){2-6}
+$k$ & $t=1$ & $2$ & $3$ & $4$ & $5$\\
+\midrule
+4 & 0 & 1 & 4 & 8 & 14\\
+8 & 0 & 1 & 3 & 6 & 10\\
+16 & 0 & 1 & 3 & 6 & 10\\
+32 & 0 & 1 & 3 & 6 & 9\\
+64 & 0 & 1 & 3 & 6 & 9\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{What changes for an individual protocol?}\label{sec:individual}
+The uniform count can substantially overestimate what a given protocol needs. Write $\mu$ for the maximum ordinary acceptance probability on our fixed false input. The two extreme values of $\mu$ at a given optimal RBR error determine the repeated error exactly.
+
+\begin{proposition}\label{prop:individual}
+If $\rho(\Pi)=p\in(0,1)$, then
+\begin{align}
+ p^r &\le \mu\le 1-(1-p)^r, \label{eq:ordinary}\\
+ p^n &\le \rho(\prodP)\le \B . \label{eq:individual}
+\end{align}
+Equality on the left of~\eqref{eq:ordinary} forces equality on the left of~\eqref{eq:individual} for every $n$. Equality on the right likewise forces equality on the right for every $n$.
+\end{proposition}
+
+\begin{proof}
+Fix $0<z<p$. Use the backward labeling from the proof of \cite[Proposition~5.5]{Canetti}: label an accepting leaf bad, and label an internal node bad if some next message gives probability strictly greater than $z$ of a bad successor. The root is bad, since otherwise the nonbad histories would certify $z$. Choosing such messages while bad gives acceptance probability greater than $z^r$, hence $\mu\ge p^r$ by taking $z\uparrow p$.
+
+At a joint history with all projections bad, choose the corresponding vector of messages. With probability greater than $z^n$ every projection is again bad. All-bad leaves accept, so by backward induction no all-bad history can belong to any joint certificate of budget $z^n$. Apply this at the root and let $z\uparrow p$. The upper bound in~\eqref{eq:individual} is Theorem~\ref{thm:main}.
+
+\newpage
+\noindent For the first equality case, the ordinary value of an independent conjunction is $\mu^n$. Indeed the optimal continuation probability factors at leaves, and this factorization persists at every preceding level: expectation factors for the product law, and the maximum of a product of nonnegative factors over a product of message sets is the product of the maxima. Applying the left inequality of~\eqref{eq:ordinary} to the joint tree gives $\rho(\prodP)\le\mu^{n/r}$. This is $p^n$ when $\mu=p^r$.
+
+For the other case fix an optimal base certificate $D$ and an optimal deterministic prover. Let $A_i$ be the event of staying in $D$ without any exit through round $i$. Then
+\[
+ 1-\mu\ \ge\ \Pr[A_r]\ \ge\ (1-p)\Pr[A_{r-1}]
+ \ \ge\ \cdots\ \ge\ (1-p)^r ,
+\]
+as in \cite[Theorem~1.4]{Block}. If equality holds, every positive-probability prefix in $A_i$, $i<r$, exits on the next step with probability exactly $p$: any slack would make the corresponding average strict. Every supported path that ever exits must accept, since $A_r$ already accounts for all rejection.
+
+Run this fixed strategy separately in all copies. On the resulting support tree count the copies that have \emph{never} exited. From count $s$ the next count has law $\Bin(s,1-p)$, and at a leaf count zero implies acceptance. The necessity argument of Theorem~\ref{thm:main} applies to the restriction of every joint certificate to this tree, since~\eqref{eq:step} must hold in particular for these messages. For any feasible joint budget $b\in(0,1)$ we therefore have $n\ge a_r$, so $b\ge\B$. This proves the remaining equality.
+\end{proof}
+
+For example, accepting only if \emph{every} round produces a mark gives $\mu=p^r$ and RBR error $p$: all internal histories together with the rejecting leaves certify $p$. Conversely a smaller budget excludes the all-marked prefixes by backward induction. Accepting if \emph{any} round produces a mark gives the opposite endpoint $M_p$. These examples explain why a bound on ordinary error and an equally numbered bound on RBR error are different inputs to a repetition theorem. In particular, an extra hypothesis $\mu\le p$ suffices at $n=kr$ via $\rho(\prodP)\le\mu^{n/r}$.
+
+\section{Comparison with previous bounds}\label{sec:verification}
+The conjecture in \cite[Remark~3, p.~22]{Bitan} follows a theorem about a specific approximate sum-check protocol. Our conclusion concerns the general statement, with the repetition convention of Section~\ref{sec:quantiles}, and does not change that theorem. Canetti et al.~\cite[Section~5.2]{Canetti} start their repetition bound from ordinary error $\mu$; their footnote~27 allows conjunction for perfect completeness. Their Proposition~5.6 uses the every-round example above at $p=1/2$.
+
+Holmgren, Lombardi and Rothblum~\cite[Definition~6.8 and Lemma~6.9]{HLR} use a linear threshold of $1+t(n-1)/r$ doomed coordinates with $t$ challenges left. Their concentration estimate assumes $p<(n-1)/(rn)$. For $n=kr$ with $k,r\ge2$, the integer cutoff at $0<t<r$ is $kt+1$. On $M_p$ this makes the first transition cost $\Pr[\Bin(kr,p)\ge k]$, whereas Theorem~\ref{thm:power} uses cutoff $kt$ and tests $k+1$ losses. Athamnah, Ron-Zewi and Rothblum~\cite[Lemma~B.2]{ARR} use conditional independence of the per-copy exit indicators and varying thresholds. They obtain exponentially small error for sufficiently many copies under conditions on the roundwise error profile.
+
+Wei et al.~\cite[Section~3.1]{Wei} discuss an exponent $\ceil{n/r}$ for parallel sum-check. This is a protocol-specific discussion. Here we ask for the exact bound implied by a one-copy RBR parameter alone. The count method is known; our calculation keeps the exact binomial tails and gives a matching converse over unrestricted joint certificates. We make no claim of priority.
+
+\newpage
+\section{Verification and scope}\label{sec:checks}
+The accompanying Lean~4.36.0 files use only the standard library. In \texttt{General.lean}, a fixed false input has a uniform $q$-symbol challenge in each round, a common message type and a Boolean verdict on full histories. For $p=m/q$ and $b=u/d$ in $(0,1)$, \texttt{uniform\_threshold} and \texttt{schedule\_iff} prove the budget tests of Theorem~\ref{thm:main} by integer counting. The theorem \texttt{reverse\_history} quantifies over joint predicates on raw transcripts. In \texttt{Power.lean}, \texttt{universal\_power}, \texttt{copies\_lower} and \texttt{marked\_no\_smaller} give Theorem~\ref{thm:power} in the same model.
+
+In \texttt{GeneralFamily.lean}, \texttt{even\_iff}, \texttt{odd\_iff}, \texttt{gap} and \texttt{two\_round\_iff} prove the finite statements of Proposition~\ref{prop:two} for every $k\ge3$. An independent two-round model in \texttt{Counter.lean} proves the exact one-, six- and seven-copy values at $p=1/8$ for all rational budgets.
+
+For a finite nonempty message alphabet, \texttt{Lower.lean}, \texttt{Small.lean} and \texttt{Extremes.lean} prove the product lower bound and both endpoint implications of Proposition~\ref{prop:individual}. They express ordinary soundness by the largest count of accepting continuations. The $54$ declarations checked with \texttt{\#print axioms} use only \texttt{propext} and, in some cases, \texttt{Quot.sound}.
+
+The real-parameter extension, the cutoff estimate~\eqref{eq:band} and the asymptotic results are proved on paper. The accompanying Python checks use exact integers and fractions; they are not premises of the Lean proofs.
+
+\paragraph{Use of AI.}
+AI agents from OpenAI developed the arguments, drafted the text, wrote the Lean and Python files, checked primary sources and ran the verification. Separate AI agents reviewed the proofs and replayed the calculations. The human author has not verified each proof or computation line by line. This preprint has not undergone independent human peer review.
+
+\begin{thebibliography}{9}
+\small
+\bibitem{ARR}
+N.~Athamnah, N.~Ron-Zewi and R.~D. Rothblum.
+\src{https://eccc.weizmann.ac.il/report/2025/090/revision/2/download/}{Linear Prover IOPs in Log Star Rounds}.
+ECCC TR25-090, revision~2, 2026, Appendix~B.
+\bibitem{Bitan}
+D.~Bitan, Z.~DeStefano, S.~Goldwasser, Y.~Ishai, Y.~T.~Kalai and J.~Thaler.
+\src{https://cs.nyu.edu/~zd2131/papers/26-sumcheck-eurocrypt.pdf}{Sum-check protocol for approximate computations}.
+EUROCRYPT 2026; IACR ePrint 2025/2152. Page references use the 38-page author version.
+\bibitem{Block}
+A.~R. Block, A.~Garreta, P.~R. Tiwari and M.~Zaj\k{a}c.
+\src{https://opencryptology.org/2023/1256/versions/20260428T172000Z.pdf}{On Soundness Notions for Interactive Oracle Proofs}.
+IACR ePrint 2023/1256, 2024 revision, Section~4.1.
+\bibitem{Canetti}
+R.~Canetti, Y.~Chen, J.~Holmgren, A.~Lombardi, G.~N. Rothblum and R.~D. Rothblum.
+\src{https://opencryptology.org/2018/1004/versions/20190225T180307Z.pdf}{Fiat--Shamir From Simpler Assumptions}.
+IACR ePrint 2018/1004, Section~5.2.
+\bibitem{HLR}
+J.~Holmgren, A.~Lombardi and R.~D. Rothblum.
+\src{https://eccc.weizmann.ac.il/report/2021/032/download/}{Fiat--Shamir via List-Recoverable Codes (or: Parallel Repetition of GMW is not Zero-Knowledge)}.
+ECCC TR21-032, 2021, Section~6.2.
+\bibitem{Wei}
+Y.~Wei, K.~Wang, B.~Xiang, X.~Zhang, Y.~Deng, X.~Zhu, H.~Wang, L.~Lin and L.~Wang.
+\src{https://opencryptology.org/2025/719/versions/20260918T235205Z.pdf}{SNARKs over Small Prime Fields without Extension Field Multiplication}.
+IACR ePrint 2025/719, September 2026 revision, Section~3.1.
+\end{thebibliography}
+\end{document}
