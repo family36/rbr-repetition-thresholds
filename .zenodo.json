@@ -1,0 +1,20 @@
+{
+  "title": "Sharp repetition thresholds for round-by-round soundness",
+  "creators": [
+    {
+      "name": "Yamamoto, Keita"
+    }
+  ],
+  "description": "This preprint gives an exact threshold for the number of parallel copies that guarantee a prescribed round-by-round soundness error when public challenges are independent and every copy must accept. The archive includes Lean proofs for the finite uniform-alphabet setting with rational budgets and independent arithmetic checks. The real-parameter extension and asymptotic results are proved in the manuscript. The work was carried out with AI assistance and has not been peer reviewed. The manuscript, Lean files and reproduction materials are licensed under CC BY 4.0.",
+  "keywords": [
+    "public-coin proofs",
+    "parallel repetition",
+    "round-by-round soundness",
+    "Lean"
+  ],
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "version": "1.0.0"
+}
